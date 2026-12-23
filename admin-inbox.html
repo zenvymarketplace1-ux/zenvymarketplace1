@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Zenvy owner inbox</title>
+<style>
+:root{--bg:#faf8f3;--fg:#16130d;--card:#fff;--line:#d9d4c7;--acc:#e9b43a;--mut:#6b6558}
+@media(prefers-color-scheme:dark){:root{--bg:#16130d;--fg:#f4efe3;--card:#221e15;--line:#3a3426;--mut:#a39c8a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:20px 14px 60px}h1{font-size:22px;margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:0 0 12px}
+input,textarea,select{width:100%;font:inherit;color:inherit;background:transparent;border:1px solid var(--line);border-radius:8px;padding:9px;margin:4px 0}
+button,.btn{font:700 14px inherit;background:var(--acc);color:#16130d;border:0;border-radius:8px;padding:9px 14px;cursor:pointer;text-decoration:none;display:inline-block}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.mut{color:var(--mut);font-size:13px}
+.tag{font:700 11px inherit;text-transform:uppercase;border:1px solid var(--line);border-radius:6px;padding:2px 6px}
+.msg{white-space:pre-wrap;margin:8px 0}.rep{border-left:3px solid var(--acc);padding-left:10px;margin:6px 0;white-space:pre-wrap}
+</style></head><body><main><h1>Zenvy owner inbox</h1><div id="app"></div></main>
+<script>
+var U='https://pgkzerliptsyodqdahwk.supabase.co',K='sb_publishable_DgYd_sNvUjdOmYeEE_UHMQ_jWMVPd-P',tok=null,app=document.getElementById('app');
+try{tok=sessionStorage.getItem('zenvyInboxTok')}catch(e){}
+function el(t,a){var n=document.createElement(t);a=a||{};for(var k in a){if(k==='text')n.textContent=a[k];else if(k.slice(0,2)==='on')n[k]=a[k];else n.setAttribute(k,a[k])}
+  for(var i=2;i<arguments.length;i++){var x=arguments[i];if(Array.isArray(x))x.forEach(function(c){n.append(c)});else if(x)n.append(x)}return n}
+function api(p,o){o=o||{};var h={apikey:K,'Content-Type':'application/json'};if(tok)h.Authorization='Bearer '+tok;
+  return fetch(U+p,{method:o.method||'GET',headers:Object.assign(h,o.headers||{}),body:o.body}).then(function(r){
+    if(!r.ok)return r.text().then(function(t){throw new Error(t||r.status)});return r.status===204?null:r.json()})}
+var note='';
+function login(){var s=el('p',{class:'mut',text:note}),em=el('input',{type:'email',placeholder:'Owner email',autocomplete:'username'}),pw=el('input',{type:'password',placeholder:'Password (8+ characters)',autocomplete:'current-password'});
+  function fg(){var e=em.value.trim();if(!e){s.textContent='Type your email above first.';return}s.textContent='Please wait...';api('/auth/v1/recover?redirect_to='+encodeURIComponent(location.origin+location.pathname),{method:'POST',body:JSON.stringify({email:e})}).then(function(){s.textContent='If that email has an account, we sent a reset link. Open it on this device.'}).catch(function(){s.textContent='Could not send the email right now. Wait a minute and try again.'})}
+  function go(kind){s.textContent='Please wait...';var p=kind==='in'?'/auth/v1/token?grant_type=password':'/auth/v1/signup';
+    api(p,{method:'POST',body:JSON.stringify({email:em.value.trim(),password:pw.value})}).then(function(d){
+      if(kind==='up'){s.textContent=d&&d.access_token?'Account created.':'Account created. Check your email and confirm it, then sign in.';if(!(d&&d.access_token))return}
+      tok=d.access_token;try{sessionStorage.setItem('zenvyInboxTok',tok)}catch(e){}inbox()}).catch(function(){s.textContent=kind==='in'?'Could not sign in. Check your email and password.':'Could not create the account.'})}
+  app.replaceChildren(el('div',{class:'card'},el('p',{text:'Sign in to read customer messages.'}),em,pw,el('div',{class:'row'},el('button',{text:'Sign in',onclick:function(){go('in')}}),el('button',{text:'Create owner account',onclick:function(){go('up')}}),el('button',{text:'Forgot password?',onclick:fg})),s))}
+function reset(t){var p1=el('input',{type:'password',placeholder:'New password (10+ characters)',autocomplete:'new-password'}),p2=el('input',{type:'password',placeholder:'Repeat new password',autocomplete:'new-password'}),s=el('p',{class:'mut'});
+  app.replaceChildren(el('div',{class:'card'},el('p',{text:'Set a new password for your owner account.'}),p1,p2,el('button',{text:'Save password',onclick:function(){if(p1.value.length<10){s.textContent='Use at least 10 characters.';return}if(p1.value!==p2.value){s.textContent='The two passwords do not match.';return}tok=t;api('/auth/v1/user',{method:'PUT',body:JSON.stringify({password:p1.value})}).then(function(){try{sessionStorage.setItem('zenvyInboxTok',t)}catch(e){}history.replaceState(null,'',location.pathname);inbox()}).catch(function(){tok=null;s.textContent='Could not save the password. The link may have expired. Request a new one.'})}}),s))}
+function card(m){var st=el('select',{'aria-label':'Status'});['new','open','resolved'].forEach(function(v){var o=el('option',{value:v,text:v});if(v===m.status)o.selected=true;st.append(o)});
+  st.onchange=function(){api('/rest/v1/support_messages?id=eq.'+m.id,{method:'PATCH',body:JSON.stringify({status:st.value}),headers:{Prefer:'return=minimal'}}).catch(function(){})};
+  var ta=el('textarea',{rows:3,placeholder:'Write a reply (the customer sees it when they check ticket '+m.ref+' with their email)',maxlength:2000}),fb=el('span',{class:'mut'});
+  var reps=(m.support_replies||[]).sort(function(a,b){return a.created_at<b.created_at?-1:1}).map(function(r){return el('div',{class:'rep',text:r.body})});
+  var send=el('button',{text:'Send reply',onclick:function(){var b=ta.value.trim();if(!b)return;api('/rest/v1/support_replies',{method:'POST',body:JSON.stringify({message_id:m.id,body:b}),headers:{Prefer:'return=minimal'}}).then(function(){ta.value='';fb.textContent='Reply saved.';st.value='open';st.onchange()}).catch(function(){fb.textContent='Could not save the reply.'})}});
+  var mail=m.email?el('a',{class:'btn',href:'mailto:'+encodeURIComponent(m.email).replace('%40','@')+'?subject='+encodeURIComponent('Re: '+(m.topic||'your message')+' ['+m.ref+']'),text:'Reply by email'}):null;
+  return el('div',{class:'card'},el('div',{class:'row'},el('span',{class:'tag',text:m.kind}),el('b',{text:m.ref}),el('span',{class:'mut',text:new Date(m.created_at).toLocaleString()}),st),
+    el('div',{class:'mut',text:[m.name,m.email,m.topic,m.order_ref?'order '+m.order_ref:''].filter(Boolean).join(' · ')}),el('div',{class:'msg',text:m.message}),
+    el('div',null,reps.length?reps:null),ta,el('div',{class:'row'},send,mail,fb))}
+function inbox(){api('/rest/v1/admins?select=email').then(function(a){
+    if(!a.length){app.replaceChildren(el('div',{class:'card'},el('p',{text:'This account is not set up as an owner account yet.'}),el('button',{text:'Sign out',onclick:out})));return}
+    return api('/rest/v1/support_messages?select=*,support_replies(*)&order=created_at.desc&limit=200').then(function(rows){
+      app.replaceChildren(el('div',{class:'row'},el('span',{class:'mut',text:rows.length+' messages'}),el('button',{text:'Refresh',onclick:inbox}),el('button',{text:'Sign out',onclick:out})),
+        rows.length?el('div',null,rows.map(card)):el('p',{class:'mut',text:'No messages yet.'}))})}).catch(function(){tok=null;try{sessionStorage.removeItem('zenvyInboxTok')}catch(e){}login()})}
+function out(){tok=null;try{sessionStorage.removeItem('zenvyInboxTok')}catch(e){}login()}
+var hp=new URLSearchParams(location.hash.slice(1));
+if(hp.get('type')==='recovery'&&hp.get('access_token'))reset(hp.get('access_token'));
+else{if(hp.get('error_code')){note='That reset link expired or was already used. Request a new one.';history.replaceState(null,'',location.pathname)}tok?inbox():login()}
+</script></body></html>
